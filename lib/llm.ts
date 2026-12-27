@@ -3,6 +3,13 @@ import { MeetingAnalysisSchema } from "./schema";
 import { SYSTEM_PROMPT } from "./prompts";
 import type { MeetingAnalysis } from "@/types/meeting";
 
+export class LlmConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LlmConfigError";
+  }
+}
+
 const geminiResponseSchema = {
   type: Type.OBJECT,
   properties: {
@@ -45,12 +52,14 @@ const geminiResponseSchema = {
 export async function analyzeMeetingTranscript(
   transcript: string
 ): Promise<MeetingAnalysis> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("Не задан GEMINI_API_KEY в переменных окружения сервера.");
+    throw new LlmConfigError(
+      "Не задан GEMINI_API_KEY в переменных окружения сервера."
+    );
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
   const ai = new GoogleGenAI({ apiKey });
 
   const response = await ai.models.generateContent({
@@ -64,11 +73,17 @@ export async function analyzeMeetingTranscript(
     },
   });
 
-  const rawText = response.text;
+  const rawText = response.text?.trim();
   if (!rawText) {
     throw new Error("Модель вернула пустой ответ.");
   }
 
-  const parsedJson = JSON.parse(rawText);
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(rawText);
+  } catch {
+    throw new Error("Модель вернула невалидный JSON.");
+  }
+
   return MeetingAnalysisSchema.parse(parsedJson);
 }
