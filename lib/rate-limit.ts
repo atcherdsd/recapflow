@@ -4,6 +4,7 @@ interface RateLimitEntry {
 }
 
 const store = new Map<string, RateLimitEntry>();
+const CLEANUP_THRESHOLD = 500;
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -13,34 +14,49 @@ export interface RateLimitResult {
   retryAfterSec: number;
 }
 
+function pruneExpiredEntries(now: number): void {
+  if (store.size <= CLEANUP_THRESHOLD) return;
+
+  for (const [key, entry] of store.entries()) {
+    if (entry.resetAt <= now) {
+      store.delete(key);
+    }
+  }
+}
+
 export function checkRateLimit(
   key: string,
   limit = 10,
-  windowMs = 60_000
+  windowMs = 60_000,
 ): RateLimitResult {
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeWindowMs = Math.max(1_000, Math.floor(windowMs));
   const now = Date.now();
+
+  pruneExpiredEntries(now);
+
   const current = store.get(key);
 
   if (!current || current.resetAt <= now) {
-    const resetAt = now + windowMs;
+    const resetAt = now + safeWindowMs;
     store.set(key, { count: 1, resetAt });
-    
+
     return {
       allowed: true,
-      limit,
-      remaining: limit - 1,
+      limit: safeLimit,
+      remaining: Math.max(0, safeLimit - 1),
       resetAtSec: Math.ceil(resetAt / 1000),
-      retryAfterSec: Math.ceil(windowMs / 1000),
+      retryAfterSec: 0,
     };
   }
 
   const resetAtSec = Math.ceil(current.resetAt / 1000);
   const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
 
-  if (current.count >= limit) {
+  if (current.count >= safeLimit) {
     return {
       allowed: false,
-      limit,
+      limit: safeLimit,
       remaining: 0,
       resetAtSec,
       retryAfterSec,
@@ -52,9 +68,9 @@ export function checkRateLimit(
 
   return {
     allowed: true,
-    limit,
-    remaining: limit - current.count,
+    limit: safeLimit,
+    remaining: Math.max(0, safeLimit - current.count),
     resetAtSec,
-    retryAfterSec,
+    retryAfterSec: 0,
   };
 }
