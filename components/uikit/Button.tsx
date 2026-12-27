@@ -9,6 +9,7 @@ export function Button({
   children,
   variant = "primary",
   isLoading = false,
+  type = "button",
   className = "",
   disabled,
   ...props
@@ -24,14 +25,20 @@ export function Button({
     ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
   };
 
+  const btnClassName = [base, variants[variant], className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <button
-      className={`${base} ${variants[variant]} ${className}`}
+      type={type}
+      className={btnClassName}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...props}
     >
       {isLoading && (
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+        <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
       )}
       {children}
     </button>
