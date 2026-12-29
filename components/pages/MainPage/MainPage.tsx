@@ -5,8 +5,11 @@ import { Container } from "@/components/layout/Container";
 import { Header } from "@/components/layout/Header";
 import { TranscriptInput } from "./TranscriptInput";
 import { AnalysisResult } from "./AnalysisResult";
-import type { MeetingAnalysis } from "@/types/meeting";
+import type { HistoryItem, MeetingAnalysis } from "@/types/meeting";
 import { parseRetryAfter } from "@/utils/parseRetryAfter";
+import { useMeetingHistory } from "@/hooks/useMeetingHistory";
+import { getErrorMessage } from "@/utils/getErrorMessage";
+import { HistoryPanel } from "./HistoryPanel";
 
 export function MainPage() {
   const [transcript, setTranscript] = useState("");
@@ -17,6 +20,8 @@ export function MainPage() {
   const [retryAfterSec, setRetryAfterSec] = useState<number>(0);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const { items: historyItems, addItem, clearHistory } = useMeetingHistory();
 
   const handleAnalyze = async () => {
     setValidationError(null);
@@ -42,7 +47,7 @@ export function MainPage() {
         signal: controller.signal,
       });
 
-      const data = await response.json().catch(() => ({}));
+      const data: unknown = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         if (response.status === 429) {
@@ -50,17 +55,24 @@ export function MainPage() {
           setRetryAfterSec(seconds);
 
           throw new Error(
-            data.error ||
+            getErrorMessage(
+              data,
               `Слишком много запросов. Повторите через ${seconds} сек.`,
+            ),
           );
         }
 
         setRetryAfterSec(0);
-        throw new Error(data.error || "Ошибка сервера при обработке текста.");
+        throw new Error(
+          getErrorMessage(data, "Ошибка сервера при обработке текста."),
+        );
       }
 
       setRetryAfterSec(0);
-      setResult(data as MeetingAnalysis);
+
+      const analysis = data as MeetingAnalysis;
+      setResult(analysis);
+      addItem(transcript, analysis);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         return;
@@ -77,6 +89,14 @@ export function MainPage() {
         setIsLoading(false);
       }
     }
+  };
+
+  const handleSelectHistory = (item: HistoryItem) => {
+    abortControllerRef.current?.abort();
+    setValidationError(null);
+    setApiError(null);
+    setTranscript(item.transcript);
+    setResult(item.result);
   };
 
   useEffect(() => {
@@ -132,6 +152,13 @@ export function MainPage() {
               onRetry={handleAnalyze}
             />
           </div>
+
+          <HistoryPanel
+            items={historyItems}
+            onSelect={handleSelectHistory}
+            onClear={clearHistory}
+            disabled={isLoading}
+          />
         </Container>
       </main>
     </div>
