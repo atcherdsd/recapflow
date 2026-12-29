@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -33,8 +33,29 @@ export function AnalysisResult({
 }: AnalysisResultProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const resetTimeoutRef = useRef<number | null>(null);
 
   const isCoolingDown = retryAfterSec > 0;
+
+  const scheduleReset = (setter: (value: boolean) => void, delayMs: number) => {
+    if (resetTimeoutRef.current !== null) {
+      window.clearTimeout(resetTimeoutRef.current);
+      resetTimeoutRef.current = null;
+    }
+
+    resetTimeoutRef.current = window.setTimeout(() => {
+      setter(false);
+      resetTimeoutRef.current = null;
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (resetTimeoutRef.current !== null) {
+        window.clearTimeout(resetTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleCopyMarkdown = async () => {
     if (!result) return;
@@ -60,10 +81,11 @@ export function AnalysisResult({
       await navigator.clipboard.writeText(md);
       setCopyError(false);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      scheduleReset(setCopied, 2000);
     } catch {
+      setCopied(false);
       setCopyError(true);
-      window.setTimeout(() => setCopyError(false), 2500);
+      scheduleReset(setCopyError, 2500);
     }
   };
 
