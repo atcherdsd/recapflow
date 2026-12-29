@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RecapFlow
 
-## Getting Started
+Веб-приложение для быстрого разбора текстовых расшифровок встреч. Пользователь вставляет текст разговора и получает краткое резюме и структурированный список задач.
 
-First, run the development server:
+## Возможности
 
-```bash
+- **Резюме и список задач:** разделение ответа на лаконичное саммари и карточки задач.
+- **Защита от галлюцинаций по срокам и ответственным:** системный промпт + строгая JSON-схема (Structured Output) в Gemini и дополнительная валидация через Zod на сервере. Общий дедлайн проекта не переносится автоматически на отдельные задачи.
+- **Локальная история разборов:** сохранение недавних результатов в `localStorage` (до лимита записей, хук `useMeetingHistory`), быстрый возврат к любому разбору по клику, условное отображение блока (скрыт, пока записей нет) и подтверждение очистки через `ConfirmDialog` (`components/uikit/ConfirmDialog.tsx`).
+- **Обработка граничных случаев:**
+  - клиентская и серверная проверка пустого поля / одних пробелов (запрос не уходит);
+  - индикатор загрузки (скелетон) во время обработки;
+  - явное сообщение, если на встрече не обсуждались задачи;
+  - понятное сообщение об ошибке, отмена запроса через `AbortController`, cooldown-таймер для `429 Too Many Requests` (`Retry-After`) и сохранение введенного текста.
+- **Удобство для демо и работы:** быстрые пресеты из `data/presets.ts` (включая базовый пример и встречу без задач) и копирование результата в Markdown одним кликом.
+
+## Стек
+
+- **Framework:** Next.js 16.5.3 (App Router) + React + TypeScript
+- **Стили и UI:** Tailwind CSS v4, Lucide Icons
+- **AI & валидация:** Google Gemini API (`@google/genai`), Zod
+
+## Быстрый старт (локально)
+
+1. Клонируйте репозиторий и установите зависимости:
+
+git clone <url-репозитория>
+cd recapflow
+npm install
+
+2. Создайте файл переменных окружения на основе примера:
+
+cp .env.example .env.local
+
+Заполните переменные в `.env.local`:
+
+- `GEMINI_API_KEY` — API-ключ из Google AI Studio (обязательно).
+- `GEMINI_MODEL` — модель Gemini (опционально, по умолчанию `gemini-2.5-flash`).
+
+3. Запустите проект:
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Приложение откроется на `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Ключевые технические решения
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **API-ключ строго на сервере:** все запросы к LLM проходят через Route Handler `app/api/analyze/route.ts`. Переменные окружения не имеют префикса `NEXT_PUBLIC_`, поэтому ключ не попадает в клиентский бандл.
+- **Structured Output + Zod:** вместо парсинга свободного текста используются `responseMimeType: "application/json"`, `responseSchema` (на уровне Gemini API) и повторная проверка через `MeetingAnalysisSchema` (Zod) в `lib/llm.ts`. Это гарантирует предсказуемый формат ответа и `null` для неназванных полей (`assignee`, `dueDate`).
+- **Rate limiting и заголовок `Retry-After`:** для `POST /api/analyze` используется in-memory `Map` с фиксированным окном, ленивой очисткой просроченных записей, заголовками `X-RateLimit-*` / `Retry-After` и определением IP с учетом прокси (`x-forwarded-for`, `x-nf-client-connection-ip`).
+- **История и UX-предохранители:** хук `useMeetingHistory` инкапсулирует чтение/запись в `localStorage` и защиту от рассинхронизации при гидратации, а `HistoryPanel` скрывается при пустом списке и открывает `ConfirmDialog` перед полной очисткой.
+- **Модульная структура:** типы (`types/meeting.ts`), пресеты (`data/presets.ts`), валидация (`lib/schema.ts`), промпт (`lib/prompts.ts`), клиент LLM (`lib/llm.ts`), rate limit (`lib/rate-limit.ts`), UI-кит (`components/uikit/`) и продуктовые компоненты разделены, чтобы было легко заменить провайдера или расширить функциональность.
+- **Минимальная инфраструктура:** приложение не требует авторизации и серверной БД — недавние разборы хранятся локально в браузере, что ускоряет запуск и упрощает деплой.
 
-## Learn More
+## Ограничения текущей версии
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Ограничение на длину входящего текста — 20 000 символов.
+- Нет базы данных и синхронизации истории между устройствами; в режиме инкогнито или при недоступном/переполненном `localStorage` история может не сохраняться.
+- В serverless-окружении in-memory rate limit работает в рамках конкретного инстанса и сбрасывается при холодном старте или масштабировании.
