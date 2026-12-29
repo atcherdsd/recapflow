@@ -34,7 +34,7 @@ export function HistoryPanel({
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-slate-400" />
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Недавние разборы
+              Последние разборы
             </h2>
             <span className="text-xs text-slate-400">({items.length})</span>
           </div>
