@@ -16,3 +16,9 @@ export interface HistoryItem {
   transcript: string;
   result: MeetingAnalysis;
 }
+
+export type ApiStatus =
+  | "configured"
+  | "missing"
+  | "auth_error"
+  | "rate_limited";

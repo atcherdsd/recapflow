@@ -5,13 +5,18 @@ import { Container } from "@/components/layout/Container";
 import { Header } from "@/components/layout/Header";
 import { TranscriptInput } from "./TranscriptInput";
 import { AnalysisResult } from "./AnalysisResult";
-import type { HistoryItem, MeetingAnalysis } from "@/types/meeting";
+import type { ApiStatus, HistoryItem, MeetingAnalysis } from "@/types/meeting";
 import { parseRetryAfter } from "@/utils/parseRetryAfter";
 import { useMeetingHistory } from "@/hooks/useMeetingHistory";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 import { HistoryPanel } from "./HistoryPanel";
 
-export function MainPage() {
+interface MainPageProps {
+  initialApiConfigured: boolean;
+}
+
+export function MainPage({ initialApiConfigured }: MainPageProps) {
+  const [hasAuthError, setHasAuthError] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [result, setResult] = useState<MeetingAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -22,6 +27,14 @@ export function MainPage() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const { items: historyItems, addItem, clearHistory } = useMeetingHistory();
+
+  const apiStatus: ApiStatus = !initialApiConfigured
+    ? "missing"
+    : retryAfterSec > 0
+      ? "rate_limited"
+      : hasAuthError
+        ? "auth_error"
+        : "configured";
 
   const handleAnalyze = async () => {
     setValidationError(null);
@@ -53,6 +66,7 @@ export function MainPage() {
         if (response.status === 429) {
           const seconds = parseRetryAfter(response.headers.get("Retry-After"));
           setRetryAfterSec(seconds);
+          setHasAuthError(false);
 
           throw new Error(
             getErrorMessage(
@@ -62,13 +76,24 @@ export function MainPage() {
           );
         }
 
+        if (response.status === 401 || response.status === 403) {
+          setRetryAfterSec(0);
+          setHasAuthError(true);
+
+          throw new Error(
+            getErrorMessage(data, "Ошибка авторизации AI API. Проверьте ключ."),
+          );
+        }
+
         setRetryAfterSec(0);
+        setHasAuthError(false);
         throw new Error(
           getErrorMessage(data, "Ошибка сервера при обработке текста."),
         );
       }
 
       setRetryAfterSec(0);
+      setHasAuthError(false);
 
       const analysis = data as MeetingAnalysis;
       setResult(analysis);
@@ -117,7 +142,7 @@ export function MainPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header />
+      <Header status={apiStatus} />
 
       <main className="flex-1 py-8 sm:py-10">
         <Container>

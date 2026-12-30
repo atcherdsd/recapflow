@@ -23,12 +23,36 @@ function buildRateLimitHeaders(rateLimit: RateLimitResult): HeadersInit {
   };
 }
 
+function getUpstreamStatus(error: unknown): number | null {
+  if (typeof error === "object" && error !== null && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number") return status;
+  }
+  return null;
+}
+
+function isAuthError(error: unknown): boolean {
+  const status = getUpstreamStatus(error);
+  if (status === 401 || status === 403) return true;
+
+  if (error instanceof Error) {
+    const msg = error.message.toUpperCase();
+    return (
+      msg.includes("API_KEY_INVALID") ||
+      msg.includes("API KEY NOT VALID") ||
+      msg.includes("PERMISSION_DENIED")
+    );
+  }
+
+  return false;
+}
+
 export async function POST(request: Request) {
   const clientKey = getClientKey(request);
   const rateLimit = checkRateLimit(
     `analyze:${clientKey}`,
     RATE_LIMIT,
-    RATE_WINDOW_MS
+    RATE_WINDOW_MS,
   );
   const rateLimitHeaders = buildRateLimitHeaders(rateLimit);
 
@@ -43,7 +67,7 @@ export async function POST(request: Request) {
           ...rateLimitHeaders,
           "Retry-After": String(rateLimit.retryAfterSec),
         },
-      }
+      },
     );
   }
 
@@ -54,7 +78,7 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json(
         { error: "Некорректный JSON в теле запроса." },
-        { status: 400, headers: rateLimitHeaders }
+        { status: 400, headers: rateLimitHeaders },
       );
     }
 
@@ -69,7 +93,7 @@ export async function POST(request: Request) {
     if (error instanceof ZodError) {
       return NextResponse.json(
         { error: error.issues[0]?.message || "Некорректные данные запроса." },
-        { status: 400, headers: rateLimitHeaders }
+        { status: 400, headers: rateLimitHeaders },
       );
     }
 
@@ -80,7 +104,23 @@ export async function POST(request: Request) {
           error:
             "Сервис анализа временно недоступен из-за ошибки конфигурации сервера.",
         },
-        { status: 500, headers: rateLimitHeaders }
+        { status: 500, headers: rateLimitHeaders },
+      );
+    }
+
+    if (isAuthError(error)) {
+      const upstreamStatus = getUpstreamStatus(error);
+      console.error("[POST /api/analyze auth error]:", error);
+
+      return NextResponse.json(
+        {
+          error:
+            "Ошибка авторизации AI API. Проверьте валидность GEMINI_API_KEY.",
+        },
+        {
+          status: upstreamStatus === 403 ? 403 : 401,
+          headers: rateLimitHeaders,
+        },
       );
     }
 
@@ -91,7 +131,7 @@ export async function POST(request: Request) {
         error:
           "Не удалось обработать встречу. Проверьте соединение или повторите попытку через пару секунд.",
       },
-      { status: 500, headers: rateLimitHeaders }
+      { status: 500, headers: rateLimitHeaders },
     );
   }
 }
