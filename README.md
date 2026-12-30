@@ -35,7 +35,7 @@ cp .env.example .env.local
 Заполните переменные в `.env.local`:
 
 - `GEMINI_API_KEY` — API-ключ из Google AI Studio (обязательно).
-- `GEMINI_MODEL` — модель Gemini (опционально, по умолчанию `gemini-2.5-flash`).
+- `GEMINI_MODEL` — модель Gemini (опционально, по умолчанию `gemini-3.5-flash-lite`).
 
 3. Запустите проект:
 

@@ -34,7 +34,8 @@ const geminiResponseSchema = {
           assignee: {
             type: Type.STRING,
             nullable: true,
-            description: "Ответственный, ТОЛЬКО если явно назван для этой задачи",
+            description:
+              "Ответственный, ТОЛЬКО если явно назван для этой задачи",
           },
           dueDate: {
             type: Type.STRING,
@@ -50,16 +51,16 @@ const geminiResponseSchema = {
 };
 
 export async function analyzeMeetingTranscript(
-  transcript: string
+  transcript: string,
 ): Promise<MeetingAnalysis> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new LlmConfigError(
-      "Не задан GEMINI_API_KEY в переменных окружения сервера."
+      "Не задан GEMINI_API_KEY в переменных окружения сервера.",
     );
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const ai = new GoogleGenAI({ apiKey });
 
   const response = await ai.models.generateContent({
