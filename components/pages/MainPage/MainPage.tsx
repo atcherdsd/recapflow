@@ -148,7 +148,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
         <Container>
           <div className="mb-8 max-w-2xl">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Из расшифровки встречи — в четкий план действий
+              Из расшифровки встречи&nbsp;&ndash; в&nbsp;четкий план действий
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
               Вставьте текст разговора - сервис выделит главное и соберет список

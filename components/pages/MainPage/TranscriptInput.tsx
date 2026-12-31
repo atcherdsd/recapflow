@@ -86,19 +86,33 @@ export function TranscriptInput({
       </div>
 
       {selectedPreset?.description && (
-        <p className="mb-3 text-[11px] leading-snug text-slate-500">
+        <p
+          id="preset-description"
+          className="mb-3 text-[11px] leading-snug text-slate-500"
+        >
           {selectedPreset.description}
         </p>
       )}
 
       <textarea
+        id="transcript"
+        name="transcript"
         value={value}
+        placeholder="Вставьте текст встречи или выберите один из примеров выше..."
+        aria-invalid={Boolean(validationError)}
+        aria-describedby={
+          [
+            selectedPreset?.description ? "preset-description" : null,
+            validationError ? "transcript-error" : null,
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        rows={10}
         onChange={(e) => {
           setSelectedPresetId(null);
           onChange(e.target.value);
         }}
-        placeholder="Вставьте текст встречи или выберите один из примеров выше..."
-        rows={10}
         className={`w-full resize-y rounded-xl border bg-slate-50/60 p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition-all ${
           validationError
             ? "border-rose-300 focus:ring-rose-500/20"
@@ -107,7 +121,11 @@ export function TranscriptInput({
       />
 
       {validationError && (
-        <p className="mt-2 text-xs font-medium text-rose-600">
+        <p
+          id="transcript-error"
+          role="alert"
+          className="mt-2 text-xs font-medium text-rose-600"
+        >
           {validationError}
         </p>
       )}
