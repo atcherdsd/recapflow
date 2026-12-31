@@ -32,6 +32,11 @@ const STATUS_META: Record<
     badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
     dotClass: "bg-amber-500",
   },
+  error: {
+    label: "Сервис недоступен",
+    badgeClass: "border-rose-200 bg-rose-50 text-rose-700",
+    dotClass: "bg-rose-500",
+  },
 };
 
 export function Header({ status }: HeaderProps) {

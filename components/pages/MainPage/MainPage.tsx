@@ -17,6 +17,7 @@ interface MainPageProps {
 
 export function MainPage({ initialApiConfigured }: MainPageProps) {
   const [hasAuthError, setHasAuthError] = useState(false);
+  const [hasRequestError, setHasRequestError] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [result, setResult] = useState<MeetingAnalysis | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,7 +35,9 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
       ? "rate_limited"
       : hasAuthError
         ? "auth_error"
-        : "configured";
+        : hasRequestError
+          ? "error"
+          : "configured";
 
   const handleAnalyze = async () => {
     setValidationError(null);
@@ -46,6 +49,8 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
       );
       return;
     }
+
+    setHasRequestError(false);
 
     abortControllerRef.current?.abort();
     const controller = new AbortController();
@@ -67,6 +72,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
           const seconds = parseRetryAfter(response.headers.get("Retry-After"));
           setRetryAfterSec(seconds);
           setHasAuthError(false);
+          setHasRequestError(false);
 
           throw new Error(
             getErrorMessage(
@@ -79,6 +85,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
         if (response.status === 401 || response.status === 403) {
           setRetryAfterSec(0);
           setHasAuthError(true);
+          setHasRequestError(false);
 
           throw new Error(
             getErrorMessage(data, "Ошибка авторизации AI API. Проверьте ключ."),
@@ -87,6 +94,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
 
         setRetryAfterSec(0);
         setHasAuthError(false);
+        setHasRequestError(true);
         throw new Error(
           getErrorMessage(data, "Ошибка сервера при обработке текста."),
         );
@@ -94,6 +102,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
 
       setRetryAfterSec(0);
       setHasAuthError(false);
+      setHasRequestError(false);
 
       const analysis = data as MeetingAnalysis;
       setResult(analysis);
@@ -103,6 +112,7 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
         return;
       }
 
+      setHasRequestError(true);
       setApiError(
         err instanceof Error
           ? err.message
@@ -120,6 +130,8 @@ export function MainPage({ initialApiConfigured }: MainPageProps) {
     abortControllerRef.current?.abort();
     setValidationError(null);
     setApiError(null);
+    setHasAuthError(false);
+    setHasRequestError(false);
     setTranscript(item.transcript);
     setResult(item.result);
   };
