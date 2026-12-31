@@ -21,4 +21,5 @@ export type ApiStatus =
   | "configured"
   | "missing"
   | "auth_error"
-  | "rate_limited";
+  | "rate_limited"
+  | "error";
